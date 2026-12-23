@@ -7,7 +7,7 @@ const port = 3030;
 const app = express();
 const cors = require('cors');
     
-const allowedOrigins = ['https://nsf-nateleland.vercel.app', 'http://localhost:3000', 'https://www.nsf-nateleland.com'];
+const allowedOrigins = ['https://nsf-nateleland.vercel.app', 'http://localhost:3000', 'https://www.nsf-nateleland.com', 'https://nsf-nateleland.com'];
 const corsOptions = {
     origin: function (origin, callback) {
         if (allowedOrigins.indexOf(origin) !== -1 || !origin) { //also allow requests made directly to the server
