@@ -1,6 +1,9 @@
 import React from 'react';
 import { Link, NavLink, useLocation } from "react-router-dom";
 
+// the about page is hidden until Nate's bio is ready. set to true to bring back its link and route.
+export const SHOW_ABOUT = false;
+
 export const EMAIL = "nfleland@gmail.com";
 export const LINKEDIN = "https://www.linkedin.com/in/nate-leland-3b255b346/";
 
@@ -37,7 +40,7 @@ export const TitleBar = ({ years = [] }) => {
               {year === "all" ? "All" : year}
             </NavItem>
           ))}
-          <NavItem to="/about">About</NavItem>
+          {SHOW_ABOUT && <NavItem to="/about">About</NavItem>}
         </nav>
       </div>
     </header>

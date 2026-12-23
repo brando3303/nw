@@ -9,7 +9,7 @@ import React, { useState, useEffect } from 'react';
 import { Home } from './Home';
 import { PlayerPage } from './PlayerPage' 
 import { AboutPage } from './AboutPage'
-import { TitleBar, Footer } from './PageBorders'
+import { TitleBar, Footer, SHOW_ABOUT } from './PageBorders'
 import { Analytics } from '@vercel/analytics/react';
 
 export const API_URL = "https://nw-api.vercel.app";
@@ -70,7 +70,7 @@ export function NSFApp () {
                     <Route path="/home" element={<Navigate to="/home/all" replace />}/>
                     <Route path="/home/:year" element={<HomeRoute roster={roster} setRoster={setRoster} years={years} />}/>
                     <Route path="/player" element={<PlayerPage id={query.get("id")} roster={roster} />}/>
-                    <Route path="/about" element={<AboutPage />}/>
+                    <Route path="/about" element={SHOW_ABOUT ? <AboutPage /> : <Navigate to="/home/all" replace />}/>
                 </Routes>
                 <Footer/>
             </div>
