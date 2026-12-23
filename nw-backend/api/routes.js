@@ -1,4 +1,5 @@
 const postgres = require("postgres");
+const { getYears } = require("./years");
 require('dotenv').config();
 
 const connectionString = process.env.VERCEL_POSTGRES_DB_URL;
@@ -14,6 +15,11 @@ const getPlayer = async (req, res) => {
     const sql = await getDB();
     const player = await getPlayerFromDB(sql, req.query.id);
     res.status(200).send(JSON.stringify(player));
+    return;
+}
+
+const getYearList = async (req, res) => {
+    res.status(200).send(JSON.stringify(getYears()));
     return;
 }
 
@@ -63,7 +69,7 @@ const getDB = async () => {
 }
 
 const getPlayerListFromDB = async (sql) => {
-    return await sql`SELECT id, name, position, score, playerpage_prev, player_img, team_img, year FROM players`;
+    return await sql`SELECT id, name, position, score, playerpage_prev, player_img, team_img, year FROM players WHERE year = ANY(${getYears()})`;
 }
 
 const getPlayerFromDB = async (sql, id) => {
@@ -73,5 +79,6 @@ const getPlayerFromDB = async (sql, id) => {
 module.exports = {
     getPlayerList,
     getPlayer,
+    getYearList,
     searchPages,
 }

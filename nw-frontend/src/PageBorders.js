@@ -4,7 +4,6 @@ import NSFlogo from './NSF-Logo.JPG';
 import { isMobile } from "react-device-detect";
 
 const yearTabClassName = "px-5 py-2.5 rounded-lg text-[0.96rem] no-underline transition-all duration-200 font-['Segoe_UI',Tahoma,Geneva,Verdana,sans-serif]";
-const YEAR_TABS = ["all", "2025", "2026"];
 
 const YearTab = ({ year }) => {
   const label = year === "all" ? "All" : year;
@@ -63,7 +62,7 @@ export class TitleBar extends Component {
           </div>
           <div className="flex min-w-0 items-center pl-4 lg:pl-8">
             <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/85 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] overflow-x-auto">
-              {YEAR_TABS.map((year) => (
+              {["all", ...(this.props.years || [])].map((year) => (
                 <YearTab key={year} year={year} />
               ))}
             </div>

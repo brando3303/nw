@@ -1,4 +1,5 @@
 const { runPlayersSync } = require("../../adr/syncPlayers");
+const { getYears } = require("../years");
 
 const runDailySync = async (req, res) => {
 	console.log("[cron] /cron/endpoints invoked", {
@@ -18,7 +19,7 @@ const runDailySync = async (req, res) => {
 
 	try {
 		const result = await runPlayersSync({
-			years: ["2025", "2026"],
+			years: getYears(),
 			pushToDb: true,
 		});
 

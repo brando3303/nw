@@ -23,21 +23,31 @@ class NotionHelper {
     constructor(notion_key) {
         this.notion_key = notion_key;
         this.data = null;
+        this.foundYears = [];
+        this.missingYears = [];
 
         this.notion = new Client({ auth: notion_key });
     }
 
-    // populates the data field of this NotionHelper. takes in an array of string years ie ["2025","2026"]
+    // populates the data field of this NotionHelper. takes in an array of string years ie ["2025","2026"].
+    // years without a matching notion page are skipped and recorded in missingYears.
     getData = async (years) => {
         console.log("checking years: " + years + "len: " + years.length);
         this.data = await this.searchRootAll(20);
-        console.log(this.data);
         let inter = { positions: [] };
+        this.foundYears = [];
+        this.missingYears = [];
         for (let i = 0; i < years.length; i++) {
-            console.log("inter size: " + inter.length + "checking year " + years[i]);
-            inter.positions.push(...this.processSearchData(this.data, years[i]).positions);
+            console.log("checking year " + years[i]);
+            const processed = this.processSearchData(this.data, years[i]);
+            if (processed === null) {
+                this.missingYears.push(years[i]);
+                continue;
+            }
+            this.foundYears.push(years[i]);
+            inter.positions.push(...processed.positions);
         }
-        console.log("inter size: " + inter.length);
+        console.log("found years: " + this.foundYears + " missing years: " + this.missingYears);
 
         this.data = inter;
     };
@@ -75,7 +85,8 @@ class NotionHelper {
     };
 
     // takes search data and places it into the required
-    // data structure (2025 -> positions -> players -> (name, ...))
+    // data structure (2025 -> positions -> players -> (name, ...)).
+    // returns null if there is no page titled year.
     processSearchData = (searchResults, year) => {
         if (!Array.isArray(searchResults)) {
             console.error("processSearchData: passed argument was not an array");
@@ -84,11 +95,15 @@ class NotionHelper {
 
         let processed = { positions: [] };
         let ttfPage = this.getPageInSearchTitle(searchResults, year);
+        if (ttfPage === null) {
+            console.warn("processSearchData: no notion page titled " + year + ", skipping");
+            return null;
+        }
         let ttfPageId = ttfPage.id;
 
         for (let i = 0; i < searchResults.length; i++) {
             let position = searchResults[i];
-            if (position.parent.page_id === ttfPageId) {
+            if (position.parent?.page_id === ttfPageId) {
                 let positionEntry = {
                     positionName: this.getPageTitle(position),
                     pageId: position.id,
@@ -97,25 +112,20 @@ class NotionHelper {
 
                 for (let j = 0; j < searchResults.length; j++) {
                     let player = searchResults[j];
-                    if (player.parent.page_id === positionEntry.pageId) {
-                        let s = this.hasScore(this.getPageTitle(player));
+                    if (player.parent?.page_id === positionEntry.pageId) {
+                        let title = this.getPageTitle(player);
+                        let s = title === null ? null : this.hasScore(title);
                         if (s !== null) {
-                            console.log(s);
-                            if (!player.cover.external) {
-                                console.log(player);
+                            if (!player.cover || !player.icon) {
+                                console.warn("player " + s[0] + " (" + year + ") is missing a cover or icon");
                             }
-                            console.log(JSON.stringify(player, null, 2));
                             let playerEntry = {
                                 name: s[0],
                                 score: s[1],
                                 pageId: player.id,
                                 parentPageId: player.parent.page_id,
-                                player_img: player.cover.external
-                                    ? player.cover.external.url
-                                    : player.cover.file
-                                      ? player.cover.file.url
-                                      : null,
-                                team_img: player.icon.file.url,
+                                player_img: this.getFileUrl(player.cover),
+                                team_img: this.getFileUrl(player.icon),
                                 date_edited: player.last_edited_time,
                                 year: year,
                             };
@@ -135,16 +145,22 @@ class NotionHelper {
     // not exist.
     getPageInSearchTitle = (searchResults, title) => {
         for (let p of searchResults) {
-            if (p.properties.title.title[0].text.content === title) {
+            if (this.getPageTitle(p) === title) {
                 return p;
             }
         }
         return null;
     };
 
-    // requires page is a notion page. returns the page's title
+    // returns the page's title, or null if it has none (ie untitled pages or databases)
     getPageTitle = (page) => {
-        return page.properties.title.title[0].text.content;
+        return page.properties?.title?.title?.[0]?.text?.content ?? null;
+    };
+
+    // returns the url of a notion file object (a page cover or icon), or null if
+    // there is none (ie no cover, or an emoji icon)
+    getFileUrl = (fileObject) => {
+        return fileObject?.external?.url ?? fileObject?.file?.url ?? null;
     };
 
     // returns a list of type player
