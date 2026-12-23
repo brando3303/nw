@@ -1,8 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { API_URL } from './NSF';
 import { byScore } from './Home';
 import { parseReport } from './report';
+
+// reports already requested this visit, by player id, so moving between players doesn't wait on the api
+const reports = new Map();
+
+const loadReport = (id) => {
+    const key = String(id);
+    if (!reports.has(key)) {
+        const request = fetch(API_URL + '/player?id=' + encodeURIComponent(key))
+            .then((res) => res.ok ? res.json() : Promise.reject(new Error(`bad status code ${res.status}`)))
+            .then((players) => Array.isArray(players) && players.length > 0
+                ? players[0]
+                : Promise.reject(new Error("player not found")));
+        // forget failures, so the next visit tries again
+        request.catch(() => reports.delete(key));
+        reports.set(key, request);
+    }
+    return reports.get(key);
+};
+
+// how long the loading page shows at the least. an already loaded report would otherwise
+// replace it within a frame or two, which reads as a flicker.
+const MIN_LOADING_MS = 300;
 
 const formatDate = (raw) => {
     const date = new Date(raw);
@@ -36,6 +58,14 @@ function Neighbors({ player, roster }) {
     const location = useLocation();
     const ranked = (roster || []).filter((p) => p.year === player.year).sort(byScore);
     const index = ranked.findIndex((p) => p.id === player.id);
+    const previous = ranked[index - 1];
+    const next = index === -1 ? undefined : ranked[index + 1];
+
+    // have both reports ready before they're asked for
+    useEffect(() => {
+        [next?.id, previous?.id].filter((id) => id != null).forEach((id) => loadReport(id).catch(() => {}));
+    }, [next?.id, previous?.id]);
+
     if (index === -1) {
         return null;
     }
@@ -48,9 +78,33 @@ function Neighbors({ player, roster }) {
     );
     return (
         <nav aria-label={`${player.year} draft class`} className="mt-12 grid grid-cols-2 gap-x-6 border-t-4 border-ink">
-            {link(ranked[index - 1], "Previous", "col-start-1")}
-            {link(ranked[index + 1], "Next", "col-start-2 text-right")}
+            {link(previous, "Previous", "col-start-1")}
+            {link(next, "Next", "col-start-2 text-right")}
         </nav>
+    );
+}
+
+// placeholder blocks laid out like a report, so the page keeps its shape when the report fades in
+function LoadingReport() {
+    const bar = (className) => <div className={`bg-surface ${className}`} />;
+    return (
+        <div aria-busy="true" className="fade-in min-h-screen">
+            <p className="sr-only">Loading report</p>
+            <div className="flex items-center gap-5 sm:gap-8">
+                {bar("h-20 w-16 sm:h-28 sm:w-28")}
+                <div className="flex-1 space-y-3">
+                    {bar("h-9 w-3/4 sm:h-14 sm:w-1/2")}
+                    {bar("h-5 w-1/2 sm:w-1/3")}
+                </div>
+            </div>
+            {bar("mt-6 h-12 w-full max-w-md")}
+            <div className="mt-14 max-w-[62ch] space-y-3">
+                {bar("h-5 w-full")}
+                {bar("h-5 w-full")}
+                {bar("h-5 w-full")}
+                {bar("h-5 w-2/3")}
+            </div>
+        </div>
     );
 }
 
@@ -62,20 +116,18 @@ export function PlayerPage({ id, roster }) {
     const location = useLocation();
     const navigate = useNavigate();
 
-    useEffect(() => {
+    // a layout effect, so the previous player's report is never painted under the new address
+    useLayoutEffect(() => {
         let current = true;
         window.scrollTo(0, 0);
         setPlayer(null);
         setFailed(false);
-        fetch(API_URL + '/player?id=' + encodeURIComponent(id))
-            .then((res) => res.ok ? res.json() : Promise.reject(new Error(`bad status code ${res.status}`)))
-            .then((players) => {
-                if (!Array.isArray(players) || players.length === 0) {
-                    throw new Error("player not found");
-                }
+        const minimumWait = new Promise((resolve) => setTimeout(resolve, MIN_LOADING_MS));
+        Promise.all([loadReport(id), minimumWait])
+            .then(([loaded]) => {
                 if (current) {
-                    setPlayer(players[0]);
-                    document.title = `${players[0].name} | Next Star Football`;
+                    setPlayer(loaded);
+                    document.title = `${loaded.name} | Next Star Football`;
                 }
             })
             .catch((err) => {
@@ -95,7 +147,7 @@ export function PlayerPage({ id, roster }) {
         const updated = formatDate(player.date_edited);
 
         return (
-            <article>
+            <article className="fade-in">
                 <header className="flex items-center gap-5 sm:gap-8">
                     <p className="shrink-0">
                         <span className="display block text-6xl leading-none tabular-nums sm:text-8xl">{player.score ?? '–'}</span>
@@ -146,13 +198,7 @@ export function PlayerPage({ id, roster }) {
                 ← All players
             </button>
             {failed && <p className="py-16 text-center">This report couldn't be loaded.</p>}
-            {!failed && player === null && (
-                <div aria-busy="true">
-                    <p className="sr-only">Loading report</p>
-                    <div className="h-12 w-2/3 rounded bg-surface motion-safe:animate-pulse" />
-                    <div className="mt-6 h-64 rounded bg-surface motion-safe:animate-pulse" />
-                </div>
-            )}
+            {!failed && player === null && <LoadingReport />}
             {player !== null && renderReport()}
         </main>
     );

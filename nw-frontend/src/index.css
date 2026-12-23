@@ -52,6 +52,16 @@ body {
   mask-composite: intersect;
 }
 
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fade-in {
+    animation: fade-in 300ms ease-out;
+  }
+}
+
 /* condensed italic, after the lettering in the logo */
 .display {
   font-stretch: 80%;
