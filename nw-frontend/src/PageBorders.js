@@ -1,100 +1,57 @@
-import React, { Component } from 'react';
-import { NavLink } from "react-router-dom";
-import NSFlogo from './NSF-Logo.JPG';
-import { isMobile } from "react-device-detect";
+import React from 'react';
+import { Link, NavLink, useLocation } from "react-router-dom";
 
-const yearTabClassName = "px-5 py-2.5 rounded-lg text-[0.96rem] no-underline transition-all duration-200 font-['Segoe_UI',Tahoma,Geneva,Verdana,sans-serif]";
+export const EMAIL = "nfleland@gmail.com";
+export const LINKEDIN = "https://www.linkedin.com/in/nate-leland-3b255b346/";
 
-const YearTab = ({ year }) => {
-  const label = year === "all" ? "All" : year;
+// the open page is underlined along the bottom edge of the header
+const NavItem = ({ to, children }) => (
+  <NavLink
+    to={to}
+    className={({ isActive }) =>
+      `flex h-12 shrink-0 items-center border-b-4 px-2 pt-1 font-semibold tabular-nums no-underline md:h-auto md:px-3 sm:text-lg ${isActive
+        ? "border-bar text-white"
+        : "border-transparent text-white/70 hover:text-white"
+      }`
+    }
+  >
+    {children}
+  </NavLink>
+);
+
+export const TitleBar = ({ years = [] }) => {
+  // switching class keeps the board's filters
+  const { pathname, search } = useLocation();
+  const boardSearch = pathname.startsWith("/home") ? search : "";
+
   return (
-    <NavLink
-      to={`/home/${year}`}
-      className={({ isActive }) =>
-        `${yearTabClassName} ${isActive
-          ? "bg-white text-slate-900 shadow-[0_6px_14px_rgba(15,23,42,0.12)]"
-          : "text-slate-600 hover:text-slate-900 hover:bg-white/75"
-        }`
-      }
-    >
-      {label}
-    </NavLink>
+    <header className="on-bar border-b border-line bg-black text-white">
+      <div className="mx-auto flex w-full max-w-5xl flex-col px-4 md:flex-row md:justify-between">
+        <Link to="/home/all" className="flex w-fit items-center gap-3 pt-2 text-white no-underline sm:gap-4 md:py-2">
+          <img src="/logo-header.jpg" alt="" width="628" height="480" className="header-logo -ml-1.5 h-[4.5rem] w-auto sm:h-20" />
+          <span className="display whitespace-nowrap text-2xl leading-none">Next Star Football</span>
+        </Link>
+        <nav aria-label="Main" className="-mx-2 flex justify-between md:mx-0 md:justify-end md:gap-2">
+          {["all", ...[...years].reverse()].map((year) => (
+            <NavItem key={year} to={{ pathname: `/home/${year}`, search: boardSearch }}>
+              {year === "all" ? "All" : year}
+            </NavItem>
+          ))}
+          <NavItem to="/about">About</NavItem>
+        </nav>
+      </div>
+    </header>
   );
 };
 
-
-export class TitleBar extends Component {
-
-  renderMobile = (element) => {
-    if (!isMobile) {
-      return;
-    }
-    return element;
-  }
-
-  renderNotMobile = (element) => {
-    if (isMobile) {
-      return;
-    }
-    return element;
-  }
-
-  render = () => {
-    return (
-      <div className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md shadow-[0_10px_30px_rgba(15,23,42,0.07)]">
-        <div className="mx-auto flex h-[104px] w-full max-w-[1440px] items-center justify-between px-6 sm:px-10 lg:px-14">
-          <div className="flex items-center gap-5 lg:gap-7">
-            <img
-              src={NSFlogo}
-              alt={"Logo"}
-              className="h-16 w-16 rounded-2xl border border-black/10 bg-white p-0 shadow-[0_8px_20px_rgba(15,23,42,0.12)] sm:h-[76px] sm:w-[76px]"
-            />
-            {!isMobile && (
-              <div className="hidden flex-col lg:flex">
-                <p className="text-[1.45rem] font-semibold tracking-[0.2px] text-slate-900 leading-tight">
-                  Next Star Football
-                </p>
-                <p className="text-[0.9rem] leading-tight bg-gradient-to-b from-[#e00000] to-[#361818] text-transparent bg-clip-text">
-                  College Football Scouting Reports by Nate Leland
-                </p>
-              </div>
-            )}
-          </div>
-          <div className="flex min-w-0 items-center pl-4 lg:pl-8">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/85 p-1.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] overflow-x-auto">
-              {["all", ...(this.props.years || [])].map((year) => (
-                <YearTab key={year} year={year} />
-              ))}
-            </div>
-          </div>
-        </div>
-        {this.renderMobile(
-          <p className="pb-2 text-center text-[11pt] font-['Roboto',sans-serif] bg-gradient-to-r from-red-700 via-red-500 to-orange-300 text-transparent bg-clip-text">
-            College Football scouting reports by Nate Leland
-          </p>
-        )}
-      </div>
-    )
-  };
-}
-
-
-
-
-export class Footer extends Component {
-  render = () => {
-    return (<footer className="h-[120px] w-full flex bg-[#eeeeee] text-[#8c8c8c] border-t border-solid border-t-[#c9c9c9] font-['Playfair_Display',serif] text-[1rem] items-center justify-center">
-      <div className="p-0">
-        <div className="p-0">
-          <a href="https://www.linkedin.com/in/nate-leland-3b255b346/" target="_blank" rel="noopener noreferrer">
-            LinkedIn/NateLeland
-          </a>
-        </div>
-        <div className="p-0">
-          <p>Contact: <a href="nfleland@gmail.com">nfleland@gmail.com</a></p>
-        </div>
-      </div>
-    </footer>
-    );
-  }
-}
+export const Footer = () => (
+  <footer className="border-t border-line text-sm text-muted">
+    <div className="mx-auto flex w-full max-w-5xl flex-wrap justify-between gap-x-6 gap-y-2 px-4 py-5">
+      <p>College football scouting reports by Nate Leland</p>
+      <p className="flex gap-5">
+        <a className="underline underline-offset-4 hover:text-ink" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+        <a className="underline underline-offset-4 hover:text-ink" href={LINKEDIN} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </p>
+    </div>
+  </footer>
+);

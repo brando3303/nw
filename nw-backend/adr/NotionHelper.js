@@ -206,24 +206,23 @@ class NotionHelper {
                     outHTML += "</ul>";
                 }
                 let para = this.getParagraph(block);
-                if (para !== String(undefined)) {
-                    outHTML += "<p>" + para + "</p>";
-                    outText += " " + para;
-                }
+                outHTML += "<p>" + this.escapeHTML(para) + "</p>";
+                outText += " " + para;
             } else if (block.type === "bulleted_list_item") {
                 if (!bulleted) {
                     bulleted = true;
                     outHTML += "<ul>";
                 }
-                if (
-                    block.bulleted_list_item.rich_text != null &&
-                    block.bulleted_list_item.rich_text[0] !== null &&
-                    block.bulleted_list_item.rich_text.length > 0 &&
-                    block.bulleted_list_item.rich_text[0].plain_text != null
-                ) {
-                    outHTML += "<li>" + block.bulleted_list_item.rich_text[0].plain_text + "</li>";
-                    outText += " " + block.bulleted_list_item.rich_text[0].plain_text;
+                const item = this.richTextToString(block.bulleted_list_item.rich_text);
+                if (item !== "") {
+                    outHTML += "<li>" + this.escapeHTML(item) + "</li>";
+                    outText += " " + item;
                 }
+            } else {
+                console.warn("playerPageToHTML: skipped unsupported " + block.type + " block on page " + pageId);
+            }
+            if (block.has_children) {
+                console.warn("playerPageToHTML: skipped nested content under a " + block.type + " on page " + pageId);
             }
         }
         outHTML += "</div>";
@@ -233,15 +232,15 @@ class NotionHelper {
     // gets the text paragraph from a text block
     getParagraph = (block) => {
         if (block.type !== "paragraph") return "";
-        if (
-            block.paragraph.rich_text !== undefined &&
-            block.paragraph.rich_text.length !== 0 &&
-            block.paragraph.rich_text[0].plain_text !== undefined
-        ) {
-            return block.paragraph.rich_text[0].plain_text === undefined ? " " : block.paragraph.rich_text[0].plain_text;
-        }
-        return "";
+        return this.richTextToString(block.paragraph.rich_text);
     };
+
+    // notion splits text into several pieces wherever the styling changes (bold, links...),
+    // so every piece has to be joined to get the whole line.
+    richTextToString = (richText) => (richText ?? []).map((piece) => piece.plain_text ?? "").join("");
+
+    // only < can break the markup. & is left alone since the board reads the preview as raw text.
+    escapeHTML = (text) => text.replace(/</g, "&lt;");
 
     // checks if the title has a score <name (score)>. if
     // there is no score, returns null. other wise returns

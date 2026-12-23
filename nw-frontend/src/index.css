@@ -2,40 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #f3f3f4;
+  --ink: #17171a;
+  --muted: #62626b;
+  --line: #e2e2e6;
+  --accent: #c4122f;
+  --bar: #d3203c; /* underline of the open page in the header */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #131316;
+    --surface: #1e1e22;
+    --ink: #f0f0f2;
+    --muted: #a0a0aa;
+    --line: #2c2c32;
+    --accent: #ff6b7d;
+  }
+}
+
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-family: 'Archivo', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New',
-    monospace;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
-@keyframes playerCardFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.on-bar :focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -2px;
 }
 
-.player-card-fade-in {
-  opacity: 0;
-  animation: playerCardFadeIn 420ms ease-out forwards;
+/* fades out the picture's edges, so the logo sits on the black header without a visible box */
+.header-logo {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 6%, #000 94%, transparent), linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+  mask-composite: intersect;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .player-card-fade-in {
-    animation: none;
-    opacity: 1;
-  }
+/* condensed italic, after the lettering in the logo */
+.display {
+  font-stretch: 80%;
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  word-spacing: 0.08em;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

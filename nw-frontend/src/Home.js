@@ -1,131 +1,163 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { API_URL } from './NSF';
-import PlayerCard from './PlayerCard';
+import PlayerRow from './PlayerRow';
 
-// class component for the home page of the site. facillitates retreiving the globa; data from the server api, sets the data of the parent.
-// requires a setData prop and globalData prop. setData is a function which sets global data of the parent.
-// globalData is the data given from the parent, if any.
-export function Home(props) {
-  const [show, setShow] = useState("LoadHome");
-  const [roster, setRoster] = useState(props.roster);
-  const selectedYear = props.selectedYear || "all";
+const POSITION_ORDER = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "IDL", "LB", "CB", "S"];
 
-  useEffect(() => {
-    if (props.roster != null) {
-      setRoster(props.roster);
-      setShow("Home");
-    }
-  }, [props.roster]);
+const positionRank = (position) => {
+  const index = POSITION_ORDER.indexOf(position);
+  return index === -1 ? POSITION_ORDER.length : index;
+};
 
-  useEffect(() => {
-    if (roster != null) {
-      return;
-    }
+const byName = (a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" });
+export const byScore = (a, b) => (b.score ?? -1) - (a.score ?? -1) || byName(a, b);
+
+// the scouting board: every player in the selected class, best score first. retrieves the roster from
+// the server api and hands it to the parent through setRoster, so it is only loaded once.
+// the position, search and sort are kept in the url, so they survive opening a player and going back.
+export function Home({ roster, setRoster, selectedYear = "all" }) {
+  const [failed, setFailed] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const position = params.get("pos") || "";
+  const search = params.get("q") || "";
+  const sort = params.get("sort") === "name" ? "name" : "score";
+
+  const loadRoster = useCallback(() => {
+    setFailed(false);
     fetch(API_URL + '/playerRoster')
-      .then(doListResp)
-      .catch(doListError);
-  }, [roster]);
+      .then((res) => res.ok ? res.json() : Promise.reject(new Error(`bad status code ${res.status}`)))
+      .then((data) => Array.isArray(data) ? setRoster(data) : Promise.reject(new Error("roster is not a list")))
+      .catch((err) => {
+        console.error("error fetching roster", err);
+        setFailed(true);
+      });
+  }, [setRoster]);
 
-  const getFilteredRoster = () => {
-    if (!Array.isArray(roster)) {
-      return [];
+  useEffect(() => {
+    document.title = "Next Star Football";
+  }, []);
+
+  useEffect(() => {
+    if (roster == null) {
+      loadRoster();
     }
-    const filteredRoster = selectedYear === "all"
-      ? roster
-      : roster.filter((player) => player.year === selectedYear);
+  }, [roster, loadRoster]);
 
-    return [...filteredRoster].sort((a, b) => {
-      const yearA = Number.parseInt(a?.year, 10) || 0;
-      const yearB = Number.parseInt(b?.year, 10) || 0;
-
-      if (yearA !== yearB) {
-        return yearB - yearA;
+  const setParam = (key, value) => {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (value) {
+        next.set(key, value);
+      } else {
+        next.delete(key);
       }
-
-      const nameA = (a?.name || "").trim();
-      const nameB = (b?.name || "").trim();
-      return nameA.localeCompare(nameB, undefined, { sensitivity: "base" });
-    });
+      return next;
+    }, { replace: true });
   };
 
-  const render = () => {
-    if (show === "LoadHome") {
-      return renderLoadHome();
-    } else if (show === "Home") {
-      return renderHome();
-    }
-    console.error("invalid state");
-    return null;
-  }
-
-  const renderLoadHome = () => {
-    if (roster != null) {
-      setShow("Home");
-      return;
-    }
-    return (<div className="font-['Playfair_Display',serif] text-[1.5rem] text-[#333] flex justify-center items-center h-[90vh]">
-                <p>Loading...</p>
-                </div>)
-  }
-
-  const renderHome = () => {
-    const filteredRoster = getFilteredRoster();
+  if (failed) {
     return (
-    <div className="p-0 mb-[30px]">
-      {/* <div className="pt-4 pb-2 text-center text-slate-600 font-['Playfair_Display',serif] text-lg">
-        {selectedYear === "all" ? "All Years" : selectedYear}
-      </div> */}
-      <div className="pt-[1%] flex flex-row flex-wrap gap-4 justify-center items-center">
-        {filteredRoster.map((player, index) => (
-          <PlayerCard
-            player={player}
-            className="player-card-fade-in"
-            style={{ animationDelay: `${Math.min(index * 60, 900)}ms` }}
-            key={index}
-          />
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-16 text-center">
+        <p>The player list couldn't be loaded.</p>
+        <button onClick={loadRoster} className="mt-4 rounded bg-ink px-4 py-2 text-sm font-semibold text-page">
+          Try again
+        </button>
+      </main>
+    );
+  }
+
+  if (roster == null) {
+    return (
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6" aria-busy="true">
+        <p className="sr-only">Loading players</p>
+        {Array.from({ length: 8 }, (_, i) => (
+          <div key={i} className="my-2 h-[76px] bg-surface motion-safe:animate-pulse" />
         ))}
-      </div>
-      {filteredRoster.length === 0 && (
-        <div className="font-['Playfair_Display',serif] text-[1.2rem] text-slate-500 flex justify-center items-center pt-10">
-          No players found for this year.
-        </div>
-      )}
-    </div>
+      </main>
+    );
+  }
+
+  const inYear = selectedYear === "all" ? roster : roster.filter((p) => p.year === selectedYear);
+  const positions = [...new Set(inYear.map((p) => p.position))]
+    .filter(Boolean)
+    .sort((a, b) => positionRank(a) - positionRank(b));
+  const needle = search.trim().toLowerCase();
+  const visible = inYear
+    .filter((p) => !position || p.position === position)
+    // the preview opens with the player's name, position and school
+    .filter((p) => !needle || `${p.name} ${(p.playerpage_prev || "").split("</p>")[0]}`.toLowerCase().includes(needle))
+    .sort(sort === "name" ? byName : byScore);
+  const years = [...new Set(visible.map((p) => p.year))].sort().reverse();
+
+  const chip = (value, label) => {
+    const active = position === value;
+    return (
+      <button
+        key={label}
+        onClick={() => setParam("pos", value)}
+        aria-pressed={active}
+        className={`h-10 shrink-0 px-3 font-semibold ${active ? "bg-ink text-page" : "text-muted hover:bg-surface hover:text-ink"}`}
+      >
+        {label}
+      </button>
     );
   };
 
-///////////////////////////////////////////////////////////////////////////////
-// Server Call Handlers
-///////////////////////////////////////////////////////////////////////////////
+  return (
+    <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-12">
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 bg-page px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div role="group" aria-label="Position" className="no-scrollbar -mx-4 flex gap-0.5 overflow-x-auto px-4 py-0.5 lg:mx-0 lg:px-0.5">
+          {chip("", "All")}
+          {/* keep a position chosen in another class visible, so it can be cleared */}
+          {(position && !positions.includes(position) ? [...positions, position] : positions).map((p) => chip(p, p))}
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setParam("q", e.target.value)}
+            placeholder="Player or school"
+            aria-label="Search by player or school"
+            className="h-10 min-w-0 flex-1 border border-muted bg-page px-3 text-base placeholder:text-muted lg:w-44"
+          />
+          <select
+            value={sort}
+            onChange={(e) => setParam("sort", e.target.value === "name" ? "name" : "")}
+            aria-label="Sort players"
+            className="h-10 border border-muted bg-page px-2 text-base"
+          >
+            <option value="score">Top score</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </div>
+      </div>
 
-  const doListResp = (res) => {
-    console.log("getting response");
-    if (res.status !== 200) {
-      console.log("res code not 200");
-      res.text()
-         .then((msg) => doListError(`bad status code ${res.status}: ${msg}`))
-         .catch(() => doListError("Failed to parse error response message"));
-    } else {
-      res.json()
-        .then(doListJson)
-        .catch(() => doListError("Failed to parse response data as JSON"))
-    }
-  }
+      {years.map((year) => {
+        const players = visible.filter((p) => p.year === year);
+        return (
+          <section key={year} className="mb-14">
+            <h2 className="flex items-baseline justify-between gap-4 border-b-4 border-ink pb-2 pt-5">
+              <span className="display text-3xl leading-none sm:text-4xl">{year} draft class</span>
+              <span className="text-muted">{players.length} {players.length === 1 ? "player" : "players"}</span>
+            </h2>
+            <ul>
+              {players.map((player) => <PlayerRow key={player.id} player={player} />)}
+            </ul>
+          </section>
+        );
+      })}
 
-  const doListJson = (data) => {
-    if (!Array.isArray(data)) {
-      doListError();
-    } else {
-      console.log("setting roster: " + JSON.stringify(data));
-      props.setRoster(data);
-    }
-  }
-  const doListError = (msg) => {
-    console.error("error fetching from server: " + msg)
-  }
-
-  return render();
+      {visible.length === 0 && (
+        <div className="py-16 text-center text-muted">
+          <p>No players match.</p>
+          {(position || search) && (
+            <button onClick={() => setParams({}, { replace: true })} className="mt-3 font-semibold text-accent underline underline-offset-4">
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
+    </main>
+  );
 }
-
-
-

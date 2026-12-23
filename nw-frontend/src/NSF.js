@@ -8,6 +8,7 @@ import {
 import React, { useState, useEffect } from 'react';
 import { Home } from './Home';
 import { PlayerPage } from './PlayerPage' 
+import { AboutPage } from './AboutPage'
 import { TitleBar, Footer } from './PageBorders'
 import { Analytics } from '@vercel/analytics/react';
 
@@ -30,7 +31,7 @@ function useQuery() {
 
 // Defined outside NSFApp so it has a stable function reference across re-renders.
 // If defined inside, every NSFApp re-render produces a new component type, causing
-// React to unmount/remount Home and restart card animations.
+// React to unmount/remount Home.
 // years is null until the supported years are known.
 function HomeRoute({ roster, setRoster, years }) {
     const { year } = useParams();
@@ -61,14 +62,15 @@ export function NSFApp () {
 
     const render = () => {
         return (
-            <div>
+            <div className="flex min-h-screen flex-col">
                 <Analytics/>
                 <TitleBar years={years ?? []}/>
                 <Routes>
                     <Route path="/" element={<Navigate to="/home/all" replace />}/>
                     <Route path="/home" element={<Navigate to="/home/all" replace />}/>
                     <Route path="/home/:year" element={<HomeRoute roster={roster} setRoster={setRoster} years={years} />}/>
-                    <Route path="/player" element={<PlayerPage id={query.get("id")} />}/>
+                    <Route path="/player" element={<PlayerPage id={query.get("id")} roster={roster} />}/>
+                    <Route path="/about" element={<AboutPage />}/>
                 </Routes>
                 <Footer/>
             </div>

@@ -1,184 +1,159 @@
 import React, { useState, useEffect } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { API_URL } from './NSF';
+import { byScore } from './Home';
+import { parseReport } from './report';
 
-// class component player page. requires 
-export function PlayerPage(props) {
-    let [show, setShow] = useState("loadPlayer");
-    let [player, setPlayer] = useState(null);
+const formatDate = (raw) => {
+    const date = new Date(raw);
+    return Number.isNaN(date.getTime())
+        ? null
+        : date.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+};
 
-    const getScoreColor = (score) => {
-        const value = Number(score);
-        if (!Number.isFinite(value)) {
-            return "#94a3b8"; // slate-400
-        }
-        const clamped = Math.max(0, Math.min(100, value));
-
-        // Color stops: [score threshold, r, g, b]
-        const stops = [
-            [60,  148, 163, 184], // slate-400  — low
-            [73,  251, 191,  36], // amber-400  — below average
-            [85,  249, 115,  22], // orange-500 — average
-            [93,  239,  68,  68], // red-500    — good
-            [100, 220,  38,  38], // red-600    — elite
-        ];
-
-        if (clamped <= stops[0][0]) return `rgb(${stops[0][1]}, ${stops[0][2]}, ${stops[0][3]})`;
-
-        for (let i = 1; i < stops.length; i++) {
-            const [prevScore, pr, pg, pb] = stops[i - 1];
-            const [nextScore, nr, ng, nb] = stops[i];
-            if (clamped <= nextScore) {
-                const t = (clamped - prevScore) / (nextScore - prevScore);
-                return `rgb(${Math.round(pr + (nr - pr) * t)}, ${Math.round(pg + (ng - pg) * t)}, ${Math.round(pb + (nb - pb) * t)})`;
-            }
-        }
-
-        const last = stops[stops.length - 1];
-        return `rgb(${last[1]}, ${last[2]}, ${last[3]})`;
-    };
-
-    ///////////////////////////////////////////////////////////////////////////////
-    // network response handlers
-    ///////////////////////////////////////////////////////////////////////////////
-    const doPlayerResp = (res) => {
-        console.log("getting response");
-        if (res.status !== 200) {
-            console.log("res code not 200");
-            res.text()
-                .then((msg) => doPlayerError(`bad status code ${res.status}: ${msg}`))
-                .catch(() => doPlayerError("Failed to parse error response message"));
-        } else {
-            console.log("res code = 200");
-            res.json()
-                .then(doPlayerJson)
-                .catch(() => doPlayerError("Failed to parse response data as JSON"))
-        }
-    }
-
-    const doPlayerJson = (players) => {
-        console.log("reached")
-        if (!Array.isArray(players)) {
-            doPlayerError();
-        } else {
-            if (players.length === 0) {
-                setShow("error");
-                return;
-            }
-            let playerData = players[0];
-            console.log("setting state: " + JSON.stringify(playerData));
-            setPlayer(playerData);
-            setTimeout(() => setShow("player"), 200);
-        }
-    }
-
-    const doPlayerError = (msg) => {
-        console.error("error fetching player from server: " + msg);
-        setShow("error");
-    }
-
-    ///////////////////////////////////////////////////////////////////////////////
-    // hooks
-    ///////////////////////////////////////////////////////////////////////////////
-
-
-    useEffect(() => {
-        console.log(props.name);
-        fetch(API_URL + '/player?id=' + props.id)
-            .then(doPlayerResp)
-            .catch(doPlayerError);
-    }, [])
-
-    ///////////////////////////////////////////////////////////////////////////////
-    // state renderers
-    ///////////////////////////////////////////////////////////////////////////////
-
-
-    const render = () => {
-        console.log("rerender");
-        if (show === "loadPlayer") {
-            return renderPlayerPageLoading();
-        } else if (show === "player") {
-            return renderPlayerPage();
-        } else if (show === "error") {
-            return renderError();
-        }
-    }
-
-    const renderPlayerPageLoading = () => {
-        return (<div className="font-['Playfair_Display',serif] text-[1.5rem] text-[#333] flex justify-center items-center h-[90vh]">
-            <p>Loading...</p>
-        </div>)
-    }
-
-    const renderPlayerPage = () => {
-        const scoreColor = getScoreColor(player?.score);
-
-        return (<div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_#fff6f4_0%,_#ffffff_45%,_#f6f8fb_100%)] pb-10">
-            <div className="mx-auto w-full max-w-5xl px-4 pt-8 md:pt-10">
-                <div className="rounded-2xl border border-slate-200/80 bg-white/90 p-5 text-slate-900 shadow-[0_10px_35px_rgba(15,23,42,0.1)] backdrop-blur-sm md:p-7">
-                    <div className="flex flex-wrap items-end justify-between gap-4">
-                        <div>
-                            <div className="text-[0.78rem] uppercase tracking-[0.2em] text-slate-500">Player Profile</div>
-                            <h1 className="mt-1 font-['Playfair_Display',serif] text-[2rem] leading-tight md:text-[2.5rem]">
-                                {player.name}
-                            </h1>
-                            <div className="mt-3 flex flex-wrap items-center gap-2 text-[0.78rem] tracking-wide text-slate-600">
-                                {player.position && <span className="rounded-full border border-slate-300 px-3 py-1">{player.position}</span>}
-                                {player.year && <span className="rounded-full border border-slate-300 px-3 py-1">Class of {player.year}</span>}
-                            </div>
-                        </div>
-
-                        <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-right">
-                            <div className="text-[0.7rem] uppercase tracking-[0.14em] text-slate-500">Score</div>
-                            <div className="leading-none" style={{ color: scoreColor }}>
-                                <span className="text-[2.15rem] font-semibold">{player.score}</span>
-                                <span className="ml-1 text-sm text-slate-400">/100</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <SlideInText player={player} scoreColor={scoreColor} />
-        </div>)
-    }
-
-    const renderError = () => {
-        return <p>Sorry, there was an error loading this page...</p>;
-    }
-
-
-    return render();
+function Blocks({ blocks }) {
+    return blocks.map((block, i) => block.items ? (
+        <ul key={i} className="list-disc space-y-2 pl-5 marker:text-muted">
+            {block.items.map((item, j) => <li key={j}>{item}</li>)}
+        </ul>
+    ) : (
+        <p key={i} className="mb-3 last:mb-0">{block.text}</p>
+    ));
 }
 
+function Section({ section, className = "" }) {
+    return (
+        <section className={className}>
+            {section.title && <h2 className="display mb-4 border-b-4 border-ink pb-2 text-2xl leading-none">{section.title}</h2>}
+            <Blocks blocks={section.blocks} />
+        </section>
+    );
+}
 
-function SlideInText(props) {
-    const [show, setShow] = useState(false);
+// the players ranked just above and below this one in their class. the links replace the current
+// history entry, so going back always returns to the board.
+function Neighbors({ player, roster }) {
+    const location = useLocation();
+    const ranked = (roster || []).filter((p) => p.year === player.year).sort(byScore);
+    const index = ranked.findIndex((p) => p.id === player.id);
+    if (index === -1) {
+        return null;
+    }
+    const link = (other, label, className) => other && (
+        <Link to={`/player?id=${other.id}`} replace state={location.state} className={`group block py-5 no-underline ${className}`}>
+            <span className="block text-sm text-muted">{label}</span>
+            <span className="block text-xl font-bold leading-tight underline-offset-4 group-hover:underline sm:text-2xl">{other.name}</span>
+            <span className="text-muted">{other.position}, {other.score ?? "no score"}</span>
+        </Link>
+    );
+    return (
+        <nav aria-label={`${player.year} draft class`} className="mt-12 grid grid-cols-2 gap-x-6 border-t-4 border-ink">
+            {link(ranked[index - 1], "Previous", "col-start-1")}
+            {link(ranked[index + 1], "Next", "col-start-2 text-right")}
+        </nav>
+    );
+}
+
+// a player's full scouting report. requires the id of the player. the roster is null when
+// the page was opened directly, and then the previous and next links are left out.
+export function PlayerPage({ id, roster }) {
+    const [player, setPlayer] = useState(null);
+    const [failed, setFailed] = useState(false);
+    const location = useLocation();
+    const navigate = useNavigate();
 
     useEffect(() => {
-        const timer = setTimeout(() => setVisible(), 80);
-        return () => clearTimeout(timer);
-    }, []);
+        let current = true;
+        window.scrollTo(0, 0);
+        setPlayer(null);
+        setFailed(false);
+        fetch(API_URL + '/player?id=' + encodeURIComponent(id))
+            .then((res) => res.ok ? res.json() : Promise.reject(new Error(`bad status code ${res.status}`)))
+            .then((players) => {
+                if (!Array.isArray(players) || players.length === 0) {
+                    throw new Error("player not found");
+                }
+                if (current) {
+                    setPlayer(players[0]);
+                    document.title = `${players[0].name} | Next Star Football`;
+                }
+            })
+            .catch((err) => {
+                console.error("error fetching player", err);
+                if (current) {
+                    setFailed(true);
+                }
+            });
+        return () => { current = false; };
+    }, [id]);
 
-    const setVisible = () => {
-        console.log("setting to true");
-        setShow(true)
-    }
+    // going back in history keeps the board's filters and scroll position
+    const backToBoard = () => location.state?.fromBoard ? navigate(-1) : navigate("/home/all");
 
-    return (
-        <div className="mx-auto mt-8 w-full max-w-5xl px-4">
-            <div className={`rounded-2xl border border-slate-200/80 bg-white px-5 py-6 shadow-[0_12px_34px_rgba(15,23,42,0.08)] transition-[transform,opacity] duration-500 ease-out md:px-8 md:py-8 ${show ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}>
-                <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-slate-100 pb-4">
-                    <div>
-                        <div className="font-['Playfair_Display',serif] text-[1.7rem] text-slate-900 md:text-[2rem]">Scouting Notes</div>
+    const renderReport = () => {
+        const { school, facts, sections } = parseReport(player.playerpage);
+        const updated = formatDate(player.date_edited);
+
+        return (
+            <article>
+                <header className="flex items-center gap-5 sm:gap-8">
+                    <p className="shrink-0">
+                        <span className="display block text-6xl leading-none tabular-nums sm:text-8xl">{player.score ?? '–'}</span>
+                        <span className="mt-1 block text-sm text-muted">out of 100</span>
+                    </p>
+                    <div className="min-w-0 border-l border-line pl-5 sm:pl-8">
+                        <h1 className="display text-balance text-4xl leading-none sm:text-6xl">{player.name}</h1>
+                        <p className="mt-3 text-muted sm:text-xl">
+                            {[player.position, school, player.year && `${player.year} draft class`].filter(Boolean).join(", ")}
+                        </p>
                     </div>
+                </header>
+
+                {facts.length > 0 && (
+                    <dl className="mt-6 flex flex-wrap gap-x-10 gap-y-3 border-b border-line pb-5">
+                        {facts.map(({ label, value }) => (
+                            <div key={label}>
+                                <dt className="text-sm text-muted">{label}</dt>
+                                <dd className="text-xl font-bold tabular-nums">{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+
+                <div className="mt-8 grid gap-x-12 gap-y-10 leading-relaxed md:grid-cols-2">
+                    {sections.map((section, i) => {
+                        if (section.title === "In a few sentences") {
+                            return (
+                                <div key={i} className="max-w-[62ch] text-lg sm:text-xl leading-relaxed md:col-span-2">
+                                    <Blocks blocks={section.blocks} />
+                                </div>
+                            );
+                        }
+                        const sideBySide = section.title === "Pros" || section.title === "Cons";
+                        return <Section key={i} section={section} className={sideBySide ? "" : "md:col-span-2 [&>p]:max-w-[68ch]"} />;
+                    })}
                 </div>
 
-                <div
-                    className="font-['Playfair_Display',serif] text-[1.08rem] leading-[1.9] tracking-[0.2px] text-slate-700 [&>p]:mb-5 last:[&>p]:mb-0 [&_a]:font-medium [&_a]:text-red-700 hover:[&_a]:text-red-800 [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_li]:mb-2"
-                    dangerouslySetInnerHTML={{ __html: props.player.playerpage }}
-                />
-            </div>
-        </div>
+                {updated && <p className="mt-8 text-sm text-muted">Report updated {updated}</p>}
+                <Neighbors player={player} roster={roster} />
+            </article>
+        );
+    };
+
+    return (
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-12">
+            <button onClick={backToBoard} className="my-4 -ml-3 h-10 px-3 font-semibold text-muted hover:bg-surface hover:text-ink">
+                ← All players
+            </button>
+            {failed && <p className="py-16 text-center">This report couldn't be loaded.</p>}
+            {!failed && player === null && (
+                <div aria-busy="true">
+                    <p className="sr-only">Loading report</p>
+                    <div className="h-12 w-2/3 rounded bg-surface motion-safe:animate-pulse" />
+                    <div className="mt-6 h-64 rounded bg-surface motion-safe:animate-pulse" />
+                </div>
+            )}
+            {player !== null && renderReport()}
+        </main>
     );
-};
+}
